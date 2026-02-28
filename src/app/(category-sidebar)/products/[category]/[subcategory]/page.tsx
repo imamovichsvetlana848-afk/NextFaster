@@ -1,28 +1,11 @@
 import { notFound } from "next/navigation";
-import { ProductLink } from "@/components/ui/product-card";
+import { ServerLink } from "@/components/ui/server-card";
 import type { Metadata } from "next";
 import {
   getProductsForSubcategory,
   getSubcategory,
   getSubcategoryProductCount,
 } from "@/lib/queries";
-// import { db } from "@/db";
-
-// export async function generateStaticParams() {
-//   const results = await db.query.subcategories.findMany({
-//     with: {
-//       subcollection: {
-//         with: {
-//           category: true,
-//         },
-//       },
-//     },
-//   });
-//   return results.map((s) => ({
-//     category: s.subcollection.category.slug,
-//     subcategory: s.slug,
-//   }));
-// }
 
 export async function generateMetadata(props: {
   params: Promise<{ category: string; subcategory: string }>;
@@ -40,7 +23,7 @@ export async function generateMetadata(props: {
   }
 
   const description = rows[0]?.count
-    ? `Choose from over ${rows[0]?.count - 1} products in ${subcategory.name}. In stock and ready to ship.`
+    ? `Browse over ${rows[0]?.count} top Minecraft servers in ${subcategory.name}. Find the best IP addresses to play.`
     : undefined;
 
   return {
@@ -55,7 +38,6 @@ export default async function Page(props: {
   }>;
 }) {
   const { subcategory, category } = await props.params;
-  // const urlDecodedCategory = decodeURIComponent(category);
   const urlDecodedSubcategory = decodeURIComponent(subcategory);
   const [products, countRes] = await Promise.all([
     getProductsForSubcategory(urlDecodedSubcategory),
@@ -67,23 +49,28 @@ export default async function Page(props: {
   }
 
   const finalCount = countRes[0]?.count;
+
   return (
-    <div className="container mx-auto p-4">
-      {finalCount > 0 ? (
-        <h1 className="mb-2 border-b-2 text-sm font-bold">
-          {finalCount} {finalCount === 1 ? "Product" : "Products"}
+    <div className="container mx-auto p-6">
+      <div className="mb-6 border-b pb-4">
+        <h1 className="text-3xl font-bold text-gray-900">
+          {finalCount > 0
+            ? `${finalCount} ${finalCount === 1 ? "Server" : "Servers"} Found`
+            : "No Servers Found"}
         </h1>
-      ) : (
-        <p>No products for this subcategory</p>
-      )}
-      <div className="flex flex-row flex-wrap gap-2">
+        <p className="mt-1 text-gray-500">
+          Found in {decodeURIComponent(subcategory)}
+        </p>
+      </div>
+
+      <div className="flex flex-row flex-wrap justify-start gap-4">
         {products.map((product) => (
-          <ProductLink
+          <ServerLink
             key={product.name}
             loading="eager"
             category_slug={category}
             subcategory_slug={subcategory}
-            product={product}
+            server={product}
             imageUrl={product.image_url}
           />
         ))}

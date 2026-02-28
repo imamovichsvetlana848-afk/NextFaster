@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { verifyToken } from "./session";
 import {
   categories,
-  products,
+  servers,
   subcategories,
   subcollections,
   users,
@@ -46,12 +46,12 @@ export async function getUser() {
 
 export const getProductsForSubcategory = unstable_cache(
   (subcategorySlug: string) =>
-    db.query.products.findMany({
-      where: (products, { eq, and }) =>
-        and(eq(products.subcategory_slug, subcategorySlug)),
-      orderBy: (products, { asc }) => asc(products.slug),
+    db.query.servers.findMany({
+      where: (servers, { eq, and }) =>
+        and(eq(servers.subcategory_slug, subcategorySlug)),
+      orderBy: (servers, { asc }) => asc(servers.slug),
     }),
-  ["subcategory-products"],
+  ["subcategory-servers"],
   {
     revalidate: 60 * 60 * 2, // two hours,
   },
@@ -73,10 +73,10 @@ export const getCollections = unstable_cache(
 
 export const getProductDetails = unstable_cache(
   (productSlug: string) =>
-    db.query.products.findFirst({
-      where: (products, { eq }) => eq(products.slug, productSlug),
+    db.query.servers.findFirst({
+      where: (servers, { eq }) => eq(servers.slug, productSlug),
     }),
-  ["product"],
+  ["server"],
   {
     revalidate: 60 * 60 * 2, // two hours,
   },
@@ -127,14 +127,14 @@ export const getCollectionDetails = unstable_cache(
 );
 
 export const getProductCount = unstable_cache(
-  () => db.select({ count: count() }).from(products),
-  ["total-product-count"],
+  () => db.select({ count: count() }).from(servers),
+  ["total-server-count"],
   {
     revalidate: 60 * 60 * 2, // two hours,
   },
 );
 
-// could be optimized by storing category slug on the products table
+// could be optimized by storing category slug on the servers table
 export const getCategoryProductCount = unstable_cache(
   (categorySlug: string) =>
     db
@@ -148,9 +148,9 @@ export const getCategoryProductCount = unstable_cache(
         subcategories,
         eq(subcollections.id, subcategories.subcollection_id),
       )
-      .leftJoin(products, eq(subcategories.slug, products.subcategory_slug))
+      .leftJoin(servers, eq(subcategories.slug, servers.subcategory_slug))
       .where(eq(categories.slug, categorySlug)),
-  ["category-product-count"],
+  ["category-server-count"],
   {
     revalidate: 60 * 60 * 2, // two hours,
   },
@@ -160,9 +160,9 @@ export const getSubcategoryProductCount = unstable_cache(
   (subcategorySlug: string) =>
     db
       .select({ count: count() })
-      .from(products)
-      .where(eq(products.subcategory_slug, subcategorySlug)),
-  ["subcategory-product-count"],
+      .from(servers)
+      .where(eq(servers.subcategory_slug, subcategorySlug)),
+  ["subcategory-server-count"],
   {
     revalidate: 60 * 60 * 2, // two hours,
   },
@@ -172,18 +172,16 @@ export const getSearchResults = unstable_cache(
   async (searchTerm: string) => {
     let results;
 
-    // do we really need to do this hybrid search pattern?
-
     if (searchTerm.length <= 2) {
       // If the search term is short (e.g., "W"), use ILIKE for prefix matching
       results = await db
         .select()
-        .from(products)
-        .where(sql`${products.name} ILIKE ${searchTerm + "%"}`) // Prefix match
+        .from(servers)
+        .where(sql`${servers.name} ILIKE ${searchTerm + "%"}`) // Prefix match
         .limit(5)
         .innerJoin(
           subcategories,
-          sql`${products.subcategory_slug} = ${subcategories.slug}`,
+          sql`${servers.subcategory_slug} = ${subcategories.slug}`,
         )
         .innerJoin(
           subcollections,
@@ -203,14 +201,14 @@ export const getSearchResults = unstable_cache(
 
       results = await db
         .select()
-        .from(products)
+        .from(servers)
         .where(
-          sql`to_tsvector('english', ${products.name}) @@ to_tsquery('english', ${formattedSearchTerm})`,
+          sql`to_tsvector('english', ${servers.name}) @@ to_tsquery('english', ${formattedSearchTerm})`,
         )
         .limit(5)
         .innerJoin(
           subcategories,
-          sql`${products.subcategory_slug} = ${subcategories.slug}`,
+          sql`${servers.subcategory_slug} = ${subcategories.slug}`,
         )
         .innerJoin(
           subcollections,

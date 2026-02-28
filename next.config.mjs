@@ -10,13 +10,11 @@ const nextConfig = {
   },
   images: {
     minimumCacheTTL: 31536000,
+    qualities: [65, 75],
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "bevgyjm5apuichhj.public.blob.vercel-storage.com",
-        port: "",
-        pathname: "/**",
-        search: "",
+        hostname: "**",
       },
     ],
   },

@@ -1,12 +1,9 @@
 import { ImageResponse } from "next/og";
-import { notFound } from "next/navigation";
 import { getProductDetails } from "@/lib/queries";
 
-// Route segment config
 export const runtime = "edge";
 
-// Image metadata
-export const alt = "About the product";
+export const alt = "Minecraft Server List";
 export const size = {
   width: 1200,
   height: 630,
@@ -14,7 +11,6 @@ export const size = {
 
 export const contentType = "image/png";
 
-// Image generation
 export default async function Image(props: {
   params: Promise<{
     product: string;
@@ -22,22 +18,42 @@ export default async function Image(props: {
     category: string;
   }>;
 }) {
-  console.log(props);
   const { product } = await props.params;
   const urlDecodedProduct = decodeURIComponent(product);
-  const productData = await getProductDetails(urlDecodedProduct);
+  const serverData = await getProductDetails(urlDecodedProduct);
 
-  if (!productData) {
-    notFound();
+  if (!serverData) {
+    return new ImageResponse(
+      (
+        <div
+          style={{
+            fontSize: 48,
+            background: "white",
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          Server Not Found
+        </div>
+      ),
+      {
+        ...size,
+      },
+    );
   }
+
   return new ImageResponse(
     (
       <div
         style={{
+          fontSize: 48,
+          background: "white",
           width: "100%",
           height: "100%",
           display: "flex",
-          backgroundColor: "#fff",
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
@@ -46,69 +62,64 @@ export default async function Image(props: {
         <div
           style={{
             display: "flex",
+            flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            marginBottom: "20px",
+            padding: "40px",
+            border: "2px solid #e5e7eb",
+            borderRadius: "16px",
+            background: "#f9fafb",
           }}
         >
+          <img
+            src={serverData.image_url || "https://ui-avatars.com/api/?name=MC"}
+            alt="Server Icon"
+            width={200}
+            height={200}
+            style={{ borderRadius: "16px", marginBottom: "20px" }}
+          />
           <div
             style={{
-              width: "200px",
-              height: "200px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              fontSize: 64,
+              fontWeight: "bold",
+              color: "#111827",
+              marginBottom: "10px",
             }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            {serverData.name}
+          </div>
+          <div style={{ fontSize: 32, color: "#6b7280", marginBottom: "10px" }}>
+            {serverData.ip_address}
+          </div>
+          <div style={{ display: "flex", gap: "20px", marginTop: "20px" }}>
+            <div
               style={{
-                width: "300px",
-                marginBottom: "30px",
+                padding: "10px 20px",
+                background: "#dcfce7",
+                color: "#166534",
+                borderRadius: "8px",
+                fontSize: 24,
               }}
-              src={productData.image_url ?? "/placeholder.svg"}
-              alt={productData.name}
-            />
+            >
+              {serverData.online_players.toLocaleString()} Online
+            </div>
+            <div
+              style={{
+                padding: "10px 20px",
+                background: "#dbeafe",
+                color: "#1e40af",
+                borderRadius: "8px",
+                fontSize: 24,
+              }}
+            >
+              {serverData.version}
+            </div>
           </div>
-        </div>
-        <h1
-          style={{
-            fontSize: "64px",
-            fontWeight: "bold",
-            color: "#333",
-            marginBottom: "20px",
-          }}
-        >
-          {productData.name}
-        </h1>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-around",
-            width: "100%",
-          }}
-        >
-          <div
-            style={{ textAlign: "center", display: "flex", fontSize: "24px" }}
-          >
-            {productData.description}
-          </div>
-        </div>
-        <div
-          style={{
-            textAlign: "center",
-            display: "flex",
-            fontSize: "24px",
-            marginTop: "10px",
-          }}
-        >
-          ${productData.price}
         </div>
       </div>
     ),
     {
-      width: 1200,
-      height: 630,
+      ...size,
     },
   );
 }

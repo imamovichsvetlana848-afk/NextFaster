@@ -75,16 +75,28 @@ export const subcategories = pgTable(
 
 export type Subcategory = typeof subcategories.$inferSelect;
 
-export const products = pgTable(
-  "products",
+// --- Minecraft Server List Schema ---
+
+export const servers = pgTable(
+  "servers",
   {
     slug: text("slug").notNull().primaryKey(),
     name: text("name").notNull(),
     description: text("description").notNull(),
-    price: numeric("price").notNull(),
+
+    // Minecraft specific fields
+    ip_address: text("ip_address").notNull(),
+    port: integer("port").notNull().default(25565),
+    version: text("version").notNull(),
+    online_players: integer("online_players").notNull().default(0),
+    max_players: integer("max_players").notNull().default(0),
+    votes: integer("votes").notNull().default(0),
+
+    // Reusing existing structure for categorization
     subcategory_slug: text("subcategory_slug")
       .notNull()
       .references(() => subcategories.slug, { onDelete: "cascade" }),
+
     image_url: text("image_url"),
   },
   (table) => ({
@@ -95,13 +107,16 @@ export const products = pgTable(
     nameTrgmIndex: index("name_trgm_index")
       .using("gin", sql`${table.name} gin_trgm_ops`)
       .concurrently(),
-    subcategorySlugIdx: index("products_subcategory_slug_idx").on(
+    subcategorySlugIdx: index("servers_subcategory_slug_idx").on(
       table.subcategory_slug,
     ),
   }),
 );
 
-export type Product = typeof products.$inferSelect;
+export type Server = typeof servers.$inferSelect;
+export type Product = Server; // Compatibility alias
+
+// --- Relationships ---
 
 export const collectionsRelations = relations(collections, ({ many }) => ({
   categories: many(categories),
@@ -133,16 +148,19 @@ export const subcategoriesRelations = relations(
       fields: [subcategories.subcollection_id],
       references: [subcollections.id],
     }),
-    products: many(products),
+    servers: many(servers),
   }),
 );
 
-export const productsRelations = relations(products, ({ one }) => ({
+export const serversRelations = relations(servers, ({ one }) => ({
   subcategory: one(subcategories, {
-    fields: [products.subcategory_slug],
+    fields: [servers.subcategory_slug],
     references: [subcategories.slug],
   }),
 }));
+
+// Backward compatibility export
+export const productsRelations = serversRelations;
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),

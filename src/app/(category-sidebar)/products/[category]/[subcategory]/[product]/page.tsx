@@ -1,32 +1,9 @@
-import { ProductLink } from "@/components/ui/product-card";
+import { ServerLink } from "@/components/ui/server-card";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { AddToCartForm } from "@/components/add-to-cart-form";
 import { Metadata } from "next";
 
 import { getProductDetails, getProductsForSubcategory } from "@/lib/queries";
-// import { db } from "@/db";
-
-// export async function generateStaticParams() {
-//   const results = await db.query.products.findMany({
-//     with: {
-//       subcategory: {
-//         with: {
-//           subcollection: {
-//             with: {
-//               category: true,
-//             },
-//           },
-//         },
-//       },
-//     },
-//   });
-//   return results.map((s) => ({
-//     category: s.subcategory.subcollection.category.slug,
-//     subcategory: s.subcategory.slug,
-//     product: s.slug,
-//   }));
-// }
 
 export async function generateMetadata(props: {
   params: Promise<{ product: string; category: string; subcategory: string }>;
@@ -55,16 +32,16 @@ export default async function Page(props: {
   const { product, subcategory, category } = await props.params;
   const urlDecodedProduct = decodeURIComponent(product);
   const urlDecodedSubcategory = decodeURIComponent(subcategory);
-  const [productData, relatedUnshifted] = await Promise.all([
+  const [serverData, relatedUnshifted] = await Promise.all([
     getProductDetails(urlDecodedProduct),
     getProductsForSubcategory(urlDecodedSubcategory),
   ]);
 
-  if (!productData) {
+  if (!serverData) {
     return notFound();
   }
   const currentProductIndex = relatedUnshifted.findIndex(
-    (p) => p.slug === productData.slug,
+    (p) => p.slug === serverData.slug,
   );
   const related = [
     ...relatedUnshifted.slice(currentProductIndex + 1),
@@ -72,43 +49,80 @@ export default async function Page(props: {
   ];
 
   return (
-    <div className="container p-4">
-      <h1 className="border-t-2 pt-1 text-xl font-bold text-accent1">
-        {productData.name}
-      </h1>
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-row gap-2">
+    <div className="container p-6">
+      <div className="flex flex-col items-start gap-8 md:flex-row">
+        {/* Server Icon/Image */}
+        <div className="flex-shrink-0">
           <Image
             loading="eager"
             decoding="sync"
-            src={productData.image_url ?? "/placeholder.svg?height=64&width=64"}
-            alt={`A small picture of ${productData.name}`}
-            height={256}
+            src={
+              serverData.image_url ?? "/placeholder.svg?height=128&width=128"
+            }
+            alt={`Icon for ${serverData.name}`}
+            height={128}
+            width={128}
             quality={80}
-            width={256}
-            className="h-56 w-56 flex-shrink-0 border-2 md:h-64 md:w-64"
+            className="h-32 w-32 rounded-xl border object-cover shadow-md"
           />
-          <p className="flex-grow text-base">{productData.description}</p>
         </div>
-        <p className="text-xl font-bold">
-          ${parseFloat(productData.price).toFixed(2)}
-        </p>
-        <AddToCartForm productSlug={productData.slug} />
+
+        {/* Server Info */}
+        <div className="flex-grow space-y-4">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">
+              {serverData.name}
+            </h1>
+            <div className="mt-2 flex items-center gap-3">
+              <span className="rounded bg-green-100 px-2 py-1 text-sm font-medium text-green-700">
+                {serverData.online_players.toLocaleString()} Online
+              </span>
+              <span className="rounded bg-blue-100 px-2 py-1 text-sm font-medium text-blue-700">
+                ver {serverData.version}
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+            <p className="mb-1 text-sm font-semibold uppercase text-gray-500">
+              Server IP Address
+            </p>
+            <div className="flex items-center gap-2">
+              <code className="select-all rounded border border-gray-300 bg-white px-3 py-1 font-mono text-lg">
+                {serverData.ip_address}
+              </code>
+              <span className="text-xs text-gray-400">
+                (Click to copy is not implemented yet)
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="mb-2 border-b pb-1 text-lg font-semibold text-gray-800">
+              About {serverData.name}
+            </h3>
+            <p className="whitespace-pre-wrap leading-relaxed text-gray-700">
+              {serverData.description}
+            </p>
+          </div>
+        </div>
       </div>
-      <div className="pt-8">
+
+      {/* Related Servers */}
+      <div className="mt-12 border-t pt-12">
         {related.length > 0 && (
-          <h2 className="text-lg font-bold text-accent1">
-            Explore more products
+          <h2 className="mb-4 text-xl font-bold text-gray-900">
+            More {decodeURIComponent(category)} Servers
           </h2>
         )}
-        <div className="flex flex-row flex-wrap gap-2">
+        <div className="flex flex-row flex-wrap gap-4">
           {related?.map((product) => (
-            <ProductLink
+            <ServerLink
               key={product.name}
               loading="lazy"
               category_slug={category}
               subcategory_slug={subcategory}
-              product={product}
+              server={product}
               imageUrl={product.image_url}
             />
           ))}

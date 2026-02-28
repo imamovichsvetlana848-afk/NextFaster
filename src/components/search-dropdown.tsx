@@ -1,171 +1,177 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useState, useRef, useEffect, KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { X } from "lucide-react";
+import { Link } from "./ui/link";
+import { Search, Loader2 } from "lucide-react";
+import { Server } from "@/db/schema";
 import Image from "next/image";
-import { cn } from "@/lib/utils";
-import { Product } from "../db/schema";
-import { Link } from "@/components/ui/link";
-import { useParams, useRouter } from "next/navigation";
-import { ProductSearchResult } from "@/app/api/search/route";
 
-type SearchResult = Product & { href: string };
+type SearchResult = Server & {
+  href: string;
+};
 
-export function SearchDropdownComponent() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filteredItems, setFilteredItems] = useState<SearchResult[]>([]);
-  const [isOpen, setIsOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+export function SearchDropdown() {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-
-  const router = useRouter();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(-1);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  // we don't need react query, we have react query at home
-  // react query at home:
   useEffect(() => {
-    if (searchTerm.length === 0) {
-      setFilteredItems([]);
-    } else {
+    const fetchResults = async () => {
+      if (query.trim() === "") {
+        setResults([]);
+        setIsOpen(false);
+        return;
+      }
+
       setIsLoading(true);
-
-      const searchedFor = searchTerm;
-      fetch(`/api/search?q=${searchTerm}`).then(async (results) => {
-        const currentSearchTerm = inputRef.current?.value;
-        if (currentSearchTerm !== searchedFor) {
-          return;
+      setIsOpen(true);
+      try {
+        const response = await fetch(
+          `/api/search?q=${encodeURIComponent(query)}`,
+        );
+        if (response.ok) {
+          const data: SearchResult[] = await response.json();
+          setResults(data);
+          setSelectedIndex(-1);
         }
-        const json = await results.json();
+      } catch (error) {
+        console.error("Error fetching search results:", error);
+      } finally {
         setIsLoading(false);
-        setFilteredItems(json as ProductSearchResult);
-      });
-    }
-  }, [searchTerm, inputRef]);
+      }
+    };
 
-  const params = useParams();
-  useEffect(() => {
-    if (!params.product) {
-      const subcategory = params.subcategory;
-      setSearchTerm(
-        typeof subcategory === "string" ? subcategory.replaceAll("-", " ") : "",
-      );
-    }
-  }, [params]);
+    const debounce = setTimeout(fetchResults, 300);
+    return () => clearTimeout(debounce);
+  }, [query]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") {
-      setHighlightedIndex((prevIndex) =>
-        prevIndex < filteredItems.length - 1 ? prevIndex + 1 : 0,
-      );
-    } else if (e.key === "ArrowUp") {
-      setHighlightedIndex((prevIndex) =>
-        prevIndex > 0 ? prevIndex - 1 : filteredItems.length - 1,
-      );
-    } else if (e.key === "Enter" && highlightedIndex >= 0) {
-      router.push(filteredItems[highlightedIndex].href);
-      setSearchTerm(filteredItems[highlightedIndex].name);
-      setIsOpen(false);
-      inputRef.current?.blur();
-    }
-  };
-
-  // close dropdown when clicking outside dropdown
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
         dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
+        !dropdownRef.current.contains(event.target as Node) &&
+        !inputRef.current?.contains(event.target as Node)
       ) {
         setIsOpen(false);
-        inputRef.current?.blur();
       }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [dropdownRef]);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!isOpen) return;
+
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setSelectedIndex((prev) =>
+          prev < results.length - 1 ? prev + 1 : prev,
+        );
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : -1));
+        break;
+      case "Enter":
+        e.preventDefault();
+        if (selectedIndex >= 0 && selectedIndex < results.length) {
+          // Instead of programmatic navigation, we'll just blur the input
+          // and let the user click, or handle navigation if we had a router
+          inputRef.current?.blur();
+          setIsOpen(false);
+          // In a real app, you'd use next/navigation router.push here
+          window.location.href = results[selectedIndex].href;
+        }
+        break;
+      case "Escape":
+        setIsOpen(false);
+        inputRef.current?.blur();
+        break;
+    }
+  };
 
   return (
-    <div className="font-sans" ref={dropdownRef}>
-      <div className="relative flex-grow">
-        <div className="relative">
-          <Input
-            ref={inputRef}
-            autoCapitalize="off"
-            autoCorrect="off"
-            type="text"
-            placeholder="Search..."
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setIsOpen(e.target.value.length > 0);
-              setHighlightedIndex(-1);
-            }}
-            onKeyDown={handleKeyDown}
-            className="pr-12 font-sans font-medium sm:w-[300px] md:w-[375px]"
-          />
-          <X
-            className={cn(
-              "absolute right-7 top-2 h-5 w-5 text-muted-foreground",
-              {
-                hidden: !isOpen,
-              },
-            )}
-            onClick={() => {
-              setSearchTerm("");
-              setIsOpen(false);
-            }}
-          />
+    <div className="relative w-full max-w-sm" ref={dropdownRef}>
+      <div className="relative">
+        <Input
+          ref={inputRef}
+          type="text"
+          placeholder="Search servers..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => {
+            if (query.trim() !== "") setIsOpen(true);
+          }}
+          onKeyDown={handleKeyDown}
+          className="w-full pr-10"
+          aria-expanded={isOpen}
+          aria-autocomplete="list"
+          aria-controls="search-results"
+          aria-activedescendant={
+            selectedIndex >= 0 ? `result-${selectedIndex}` : undefined
+          }
+        />
+        <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+          {isLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+          ) : (
+            <Search className="h-4 w-4 text-gray-400" />
+          )}
         </div>
-        {isOpen && (
-          <div className="absolute z-10 w-full border border-gray-200 bg-white shadow-lg">
-            <ScrollArea className="h-[300px]">
-              {filteredItems.length > 0 ? (
-                filteredItems.map((item, index) => (
-                  <Link href={item.href} key={item.slug} prefetch={true}>
-                    <div
-                      className={cn("flex cursor-pointer items-center p-2", {
-                        "bg-gray-100": index === highlightedIndex,
-                      })}
-                      onMouseEnter={() => setHighlightedIndex(index)}
-                      onClick={() => {
-                        setSearchTerm(item.name);
-                        setIsOpen(false);
-                        inputRef.current?.blur();
-                      }}
-                    >
-                      <Image
-                        loading="eager"
-                        decoding="sync"
-                        src={item.image_url ?? "/placeholder.svg"}
-                        alt=""
-                        className="h-10 w-10 pr-2"
-                        height={40}
-                        width={40}
-                        quality={65}
-                      />
-                      <span className="text-sm">{item.name}</span>
+      </div>
+
+      {isOpen && (query.trim() !== "" || isLoading) && (
+        <div
+          id="search-results"
+          className="absolute z-10 mt-1 w-full overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg"
+          role="listbox"
+        >
+          {isLoading && results.length === 0 ? (
+            <div className="p-4 text-center text-sm text-gray-500">
+              Searching...
+            </div>
+          ) : results.length > 0 ? (
+            <ul className="max-h-60 overflow-auto py-1">
+              {results.map((result, index) => (
+                <li
+                  key={result.slug}
+                  id={`result-${index}`}
+                  className={`cursor-pointer px-4 py-2 text-sm ${
+                    index === selectedIndex ? "bg-gray-100" : "hover:bg-gray-50"
+                  }`}
+                  role="option"
+                  aria-selected={index === selectedIndex}
+                >
+                  <Link
+                    href={result.href}
+                    className="flex flex-row items-center justify-between"
+                    onClick={() => setIsOpen(false)}
+                    prefetch={true}
+                  >
+                    <div className="flex flex-col">
+                      <span className="font-medium">{result.name}</span>
+                      <span className="text-xs text-gray-500">
+                        {result.online_players} players
+                      </span>
                     </div>
                   </Link>
-                ))
-              ) : isLoading ? (
-                <div className="flex h-full items-center justify-center">
-                  <p className="text-sm text-gray-500">Loading...</p>
-                </div>
-              ) : (
-                <div className="flex h-full items-center justify-center">
-                  <p className="text-sm text-gray-500">No results found</p>
-                </div>
-              )}
-            </ScrollArea>
-          </div>
-        )}
-      </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="p-4 text-center text-sm text-gray-500">
+              No results found for "{query}"
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
